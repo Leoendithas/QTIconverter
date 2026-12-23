@@ -38,17 +38,17 @@ for k in range(46):
         p = rng.uniform(-1, 1, 3)*[32, 19, 16]
         if math.hypot(p[1], p[2]) > 3.6 and (Vector(p)-NC).length > 9.5: break
     n = 24; t = np.linspace(-1, 1, n); L = rng.uniform(1., 2.6); a = rng.uniform(0, 6.28, 3); q = np.c_[t*L, .5*np.sin(t*2+a[0]), .4*np.cos(t*2.4+a[1])]; o = tube("m", q, .52, MI, 6); o.data.use_fill_caps = True; o.data.splines[0].points.foreach_set("radius", np.sqrt(np.clip(1-t**4*.98, .02, 1))); o.location = p; o.rotation_euler = a; link(o)
-# ER cisternae around the nucleus
+# ER cisternae: closed collars around the nucleus with a wavy, staggered front rim
 for k in range(5):
-    V, F = [], []; R = NR+1.1+k*.62; nu, nv = 90, 40; a0 = k*.5
+    V, F = [], []; R = NR+1.1+k*.62; nu, nv = 180, 60; a0 = k*.5
     for j in range(nv+1):
         for i in range(nu+1):
-            th = .55+1.35*j/nv; ph = a0+2.6*math.pi*.62*i/nu; r = R+.22*math.sin(ph*7+k)+.18*math.sin(th*11+ph*3+k*2); V.append((NC.x-r*math.cos(th)*1., NC.y+r*math.sin(th)*math.cos(ph), NC.z+r*math.sin(th)*math.sin(ph)))
+            ph = a0+2*math.pi*(i % nu)/nu; t0 = .56+.07*(k % 3)+.11*math.sin(2*ph+k*1.7)+.05*math.sin(5*ph+k*2.9); th = t0+(1.9-t0)*j/nv; r = R+.22*math.sin(ph*7+k)+.18*math.sin(th*11+ph*3+k*2); V.append((NC.x-r*math.cos(th)*1., NC.y+r*math.sin(th)*math.cos(ph), NC.z+r*math.sin(th)*math.sin(ph)))
     for j in range(nv):
         for i in range(nu): a = j*(nu+1)+i; F.append((a, a+1, a+nu+2, a+nu+1))
     o = mesh("er", V, F, ER); link(o)
     rb = ico("rb", .07, 1, RI)
-    for q in rng.integers(0, len(V), 260): r = bpy.data.objects.new("r", rb.data); r.location = Vector(V[q])*1.0+(Vector(V[q])-NC).normalized()*.07; link(r)
+    for q in rng.integers(0, 3731, 260)*len(V)//3731: r = bpy.data.objects.new("r", rb.data); r.location = Vector(V[q])*1.0+(Vector(V[q])-NC).normalized()*.07; link(r)
 # vesicles, ribosomes adrift, cytoskeleton
 vs, rb = ico("v", 1, 3, VE), ico("r", 1, 1, RI)
 for k in range(150):
