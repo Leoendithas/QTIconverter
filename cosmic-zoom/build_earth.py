@@ -54,5 +54,5 @@ gw = water(G); G = G*(1-gw[..., None]*.75)+OCEAN*gw[..., None]*.75
 aw = water(au); mm = m*(1-aw*.9)
 np.save(f"{DATA}/glob.npy", np.dstack([G, gw]).astype(np.float32)); np.save(f"{DATA}/ausr.npy", np.dstack([au, mm]).astype(np.float32))
 c = cv2.imread(f"{NPM}/three-globe/package/example/clouds/clouds.png", cv2.IMREAD_UNCHANGED); c = c[..., 3] if c.ndim == 3 and c.shape[2] == 4 else cv2.cvtColor(c, cv2.COLOR_BGR2GRAY)
-print("cloud", c.shape, c.mean()); np.save(f"{DATA}/cloud.npy", cv2.GaussianBlur((c/255.).astype(np.float32), (0, 0), 1.1))
+print("cloud", c.shape, c.mean()); np.save(f"{DATA}/cloud.npy", cv2.GaussianBlur((c/255.).astype(np.float32), (0, 0), 2.2))
 night = tex(f"{NPM}/three-globe/package/example/img/earth-night.jpg"); n = np.clip(night[..., 0]*1.0-.45*night[..., 2], 0, 1); np.save(f"{DATA}/night.npy", n.astype(np.float32)); print(n.max(), n.mean())

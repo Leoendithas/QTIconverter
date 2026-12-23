@@ -15,6 +15,8 @@ def shot(n, f, zoom=1.):
     e = EXPO[n]
     if n == "earth": e *= 1+.25*float(smooth(330, 431, f))
     x = x*e
+    if n == 'earth':                       # gentle contrast + saturation through the haze
+        k = float(smooth(100, 160, f)*smooth(330, 280, f)); l = x@np.float32([.2126, .7152, .0722]); x = np.maximum(l[..., None]+(x-l[..., None])*(1.10+.18*k), 0)*(np.maximum(l, 1e-5)/.16)[..., None]**(.10+.22*k)
     if zoom != 1: x = cv2.warpAffine(x, np.float32([[zoom, 0, 960*(1-zoom)], [0, zoom, 540*(1-zoom)]]), (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     return x
 def hdr(t):

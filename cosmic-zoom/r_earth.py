@@ -111,17 +111,17 @@ def cloudat(Cl, Nz, p, E2G, clear):
     g0 = E2G[0, 0]*n0+E2G[0, 1]*n1+E2G[0, 2]*n2; g1 = E2G[1, 0]*n0+E2G[1, 1]*n1+E2G[1, 2]*n2; g2 = E2G[2, 0]*n0+E2G[2, 1]*n1+E2G[2, 2]*n2
     lat = math.asin(min(1., max(-1., g2))); lon = math.atan2(g1, g0)
     x, y = p[0], p[1]
-    wx = wrap(Nz, x/900e3, y/900e3); wy = wrap(Nz, x/900e3+.37, y/900e3+.71)
-    u = (lon/(2*math.pi)+.5+.11)*4096+wx*1.6; v = (.5-lat/math.pi)*2048+wy*1.6
+    wx = wrap(Nz, x/6e6, y/6e6); wy = wrap(Nz, x/6e6+.37, y/6e6+.71)
+    u = (lon/(2*math.pi)+.5+.11)*4096+wx*3.; v = (.5-lat/math.pi)*2048+wy*3.
     c = bil1(Cl, u % 4095., v)
     if abs(x) < 2.5e6 and abs(y) < 2.5e6 and n2 > .3:
-        d = wrap(Nz, x/220e3, y/220e3)*.6+wrap(Nz, x/47e3+.2, y/47e3+.1)*.4+wrap(Nz, x/9e3, y/9e3)*.18
-        c = c+d*.16*min(1., c*4)*(.4+.6*(1-c))
+        d = wrap(Nz, x/1700e3, y/1700e3)+.42*wrap(Nz, (x*.8+y*.6)/520e3+.3, (y*.8-x*.6)/520e3)
+        c = c+d*.62*c*(1-c)
     D = math.sqrt(x*x+y*y); k = min(1., max(0., (D-70e3)/420e3)) if n2 > 0 else 1.; k = k*k*(3-2*k)
     c = (c-.10)/.75*(1-clear*(1-k))*(1-.75*smooths(1.05, 1.2, -lat)); return min(1., max(0., c))
 
 @njit(parallel=True, fastmath=True, cache=True)
-def render(W, H, o, M, foc, sun, Hm, Cm, G, A, Cl, Nz, Wv, Ni, E2G, clear, Mo, mc, Mb, seed, jx, jy, near):
+def render(W, H, o, M, foc, sun, Hm, Cm, G, A, Cl, Nz, Wv, Wc, Ni, E2G, clear, Mo, mc, Mb, seed, jx, jy, near):
     img = np.zeros((H, W, 3), np.float32); alpha = np.zeros((H, W), np.float32)
     ro = math.sqrt(o[0]**2+o[1]**2+(o[2]+R)**2); alt = ro-R
     for j in prange(H):
@@ -200,7 +200,7 @@ def render(W, H, o, M, foc, sun, Hm, Cm, G, A, Cl, Nz, Wv, Ni, E2G, clear, Mo, m
                         s *= 1.32
                     sha = 1-(1-sha)*(.75 if fp > 2.5 else .3)
                 for c in range(3): q[c] = p[c]*(1+8000./R)
-                cs = cloudat(Cl, Nz, q, E2G, clear) if alt > 6000 else 0.
+                cs = cloudat(Cl, Wc, q, E2G, clear) if alt > 6000 else 0.
                 sha *= 1-.65*cs
                 q[0], q[1], q[2] = p[0], p[1], p[2]+30; suntr(q, sun, st)
                 vx = -(d[0]*n0+d[1]*n1+d[2]*n2); fr = .02+.98*(1-max(vx, 0.))**5
@@ -229,11 +229,11 @@ def render(W, H, o, M, foc, sun, Hm, Cm, G, A, Cl, Nz, Wv, Ni, E2G, clear, Mo, m
                     if k0 > 1e29 or tc < 0 or (hit and tc > t1): continue
                     if sgn == 0 and alt > 8000: continue
                     for c in range(3): p[c] = o[c]+d[c]*tc
-                    a = cloudat(Cl, Nz, p, E2G, clear)
+                    a = cloudat(Cl, Wc, p, E2G, clear)
                     if a <= .003: continue
                     z = p[2]+R; r = math.sqrt(p[0]**2+p[1]**2+z*z); ng = (p[0]*sun[0]+p[1]*sun[1]+z*sun[2])/r
                     for c in range(3): q[c] = p[c]+sun[c]*14000
-                    a2 = cloudat(Cl, Nz, q, E2G, clear); lit = (.42+.58*max(0., min(1., .62+(a-a2)*1.5)))*max(0., ng)**.8*smooths(-.03, .1, ng)
+                    a2 = cloudat(Cl, Wc, q, E2G, clear); lit = (.42+.58*max(0., min(1., .62+(a-a2)*1.5)))*max(0., ng)**.8*smooths(-.03, .1, ng)
                     suntr(p, sun, st); op = 1-math.exp(-3.2*a**1.25)
                     if hit and tc > t1*.0: ca = 1-(1-ca)*(1-op)
                     for c in range(3): acc[c] = acc[c]*(1-op)+op*(1.75*lit*st[c]+.03*smooths(-.1, .3, ng))
@@ -270,7 +270,7 @@ if __name__ == "__main__":
     for l in range(7): C1[l, :2048, :2048] = cv2.resize(C0[l], (2048, 2048), interpolation=cv2.INTER_AREA)
     for l in range(7): C1[l, 2048, :] = C1[l, 2047, :]; C1[l, :, 2048] = C1[l, :, 2047]
     Cm = (C0, C1); G = np.load(f"{DATA}/glob.npy"); A = np.load(f"{DATA}/ausr.npy"); Cl = np.load(f"{DATA}/cloud.npy"); Ni = np.load(f"{DATA}/night.npy")
-    Nz = fbm2(1024, 3.2, 5); Wv = fbm2(2048, 1.7, 9); Mo = tex(f"{NPM}/astraeus/package/src/assets/textures/moon-lroc-2k.jpg")
+    Nz = fbm2(1024, 3.2, 5); Wv = fbm2(2048, 1.7, 9); Wc = fbm2(2048, 2.75, 21); Mo = tex(f"{NPM}/astraeus/package/src/assets/textures/moon-lroc-2k.jpg")
     # Moon sits beside the early flight path
     p0, a0, _ = cam(8); p1, a1, _ = cam(44); B = look(p1, a1, (0, 0, 1)); mc = p1+B[2]*3.0e6-B[0]*5.2e6-B[1]*.7e6
     mb = look(mc, p0); Mb = np.array([-mb[2], mb[0], mb[1]])@np.eye(3)
@@ -282,7 +282,7 @@ if __name__ == "__main__":
         for k in range(S):
             pos, aim, d = cam(f+(k/S-.25)*.5*(S > 1)); M = look(pos, aim, (0, 0, 1) if d < 3e9 else (0, 1, 0)); foc = W/2/math.tan(math.radians(29))
             clear = 1.
-            im, a = render(W, H, pos, M, foc, SUN, Hm, Cm, G, A, Cl, Nz, Wv, Ni, E2G, clear, Mo, mc, Mb, f*7.1, (k-.5)*.5*(S > 1), (k-.5)*.5*(S > 1), 1+.75*(1-float(smooth(2.7, 4.2, math.log10(d)))))
+            im, a = render(W, H, pos, M, foc, SUN, Hm, Cm, G, A, Cl, Nz, Wv, Wc, Ni, E2G, clear, Mo, mc, Mb, f*7.1, (k-.5)*.5*(S > 1), (k-.5)*.5*(S > 1), 1+.75*(1-float(smooth(2.7, 4.2, math.log10(d)))))
             acc = acc+im/S; al = al+a/S
         vis = float(smooth(5.0, 6.3, math.log10(d)))
         if vis > 0: acc = acc+draw_stars(W, H, foc, M@E2G.T)*vis*(1-np.clip(al, 0, 1))[..., None]
