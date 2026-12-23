@@ -1,6 +1,6 @@
 # Cosmic zoom
 
-A continuous 78-second camera flight from the cosmic web (10^25 m) to a quark (10^-17 m).
+A continuous 81-second camera flight from the cosmic web (10^25 m) to a quark (10^-17 m).
 
 | Script | Scene | Method |
 |---|---|---|

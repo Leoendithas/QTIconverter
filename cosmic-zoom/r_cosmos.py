@@ -118,14 +118,14 @@ if __name__ == "__main__":
             c = np.array([[1, .82, .62], [.8, .85, 1.]], np.float32)[(gk[ok][small] % 4 != 3).astype(int)]; splat(img, px[small], py[small], (.55*hs[small]**2*gb[ok][small]*fade).astype(float), c, np.full(small.sum(), .75))
             for i in np.where(on & ~small)[0]:
                 g = ok[i]; board(img, SP[gk[g]], px[i], py[i], hs[i], math.cos(ga[g]), math.sin(ga[g]), .55*gb[g]*fade*float(smooth(60, 160, r[g])))
-        gd = GR@o+SUNG
+        gd = GR@o+SUNG; img *= float(smooth(20, 300, d))    # neighbours fade as the Milky Way takes over
         if d < 9e4:
             S = 1 if W < 1000 or d < .5 else 2; acc = 0; v = M@(GR.T@(-SUNG)-o); vis = float(smooth(9e4, 2.5e4, d))
             hw = foc*19/max(v[2], 1); near = hw > min(W, H)/3 or v[2] < 60
             if near:
                 if d < .25: q = np.zeros_like(img)
                 else: k = .6 if W > 1000 else 1; q, _ = G.render(int(W*k), int(H*k), gd, M@GR.T, foc*k, MW, N3, f*3.3, 1., 120); q = cv2.resize(q, (W, H), interpolation=cv2.INTER_CUBIC).clip(0)*float(smooth(.25, 1.6, d))
-                img = img*float(smooth(20, 300, d))+q*float(np.interp(math.log10(d), [-1.5, .7, 1.6], [.42, .8, 1]))
+                img = img+q*float(np.interp(math.log10(d), [-1.5, .7, 1.6], [.42, .8, 1]))
             elif v[2] > 0:
                 cx, cy = foc*v[0]/v[2], foc*v[1]/v[2]; b = max(8, int(hw*1.05)); ss = 4 if b < 24 else 2 if b < 230 else 1
                 q, _ = G.render(2*b*ss, 2*b*ss, gd, M@GR.T, foc*ss, MW, N3, f*3.3, 1., 110, -cx*ss, -cy*ss); q = cv2.resize(q, (2*b, 2*b), interpolation=cv2.INTER_AREA); q = np.asarray(q)

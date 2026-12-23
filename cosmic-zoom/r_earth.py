@@ -285,11 +285,11 @@ if __name__ == "__main__":
     else: jobs = frames("earth", NF)
     from sky import draw_stars
     for f in jobs:
-        t0 = __import__('time').time(); acc = 0; al = 0; S = 2 if SCALE == 1 else 1
+        t0 = __import__('time').time(); acc = 0; al = 0; S = 32 if 22 <= f <= 48 else 2 if SCALE == 1 else 1      # the Moon rushes past: many shutter samples
         for k in range(S):
-            pos, aim, d = cam(f+(k/S-.25)*.5*(S > 1)); M = look(pos, aim, (0, 0, 1) if d < 3e9 else (0, 1, 0)); foc = W/2/math.tan(math.radians(29))
+            pos, aim, d = cam(f+((k+.5)/S-.5)*.5*(S > 1)); M = look(pos, aim, (0, 0, 1) if d < 3e9 else (0, 1, 0)); foc = W/2/math.tan(math.radians(29))
             clear = 1.
-            im, a = render(W, H, pos, M, foc, SUN, Hm, Cm, G, A, Cl, Nz, Wv, Wc, Ni, E2G, clear, Mo, mc, Mb, f*7.1, (k-.5)*.5*(S > 1), (k-.5)*.5*(S > 1), 1+.75*(1-float(smooth(2.7, 4.2, math.log10(d)))))
+            im, a = render(W, H, pos, M, foc, SUN, Hm, Cm, G, A, Cl, Nz, Wv, Wc, Ni, E2G, clear, Mo, mc, Mb, f*7.1, .25*(-1)**k*(S > 1), (((k*5) % S+.5)/S-.5)*(S > 1), 1+.75*(1-float(smooth(2.7, 4.2, math.log10(d)))))
             acc = acc+im/S; al = al+a/S
         vis = float(smooth(5.0, 6.3, math.log10(d)))
         if vis > 0: acc = acc+draw_stars(W, H, foc, M@E2G.T)*vis*(1-np.clip(al, 0, 1))[..., None]
