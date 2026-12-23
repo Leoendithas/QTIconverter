@@ -28,7 +28,8 @@ def pick(x, y, fp):
     """Finest usable clip level (float) for a footprint fp metres; <0: outside coverage."""
     m = max(abs(x), abs(y))
     if m >= 1024000.: return -1.
-    lc = math.log(1024000./max(m, 1.))/math.log(4.); lc = min(lc, 6.)   # coverage level
+    j = min(6., math.floor(math.log(1024000./max(m, 1.))/math.log(4.)+1e-9)); q = min(1., max(0., (m*4.**j/1024000.-.70)/.29))
+    lc = max(0., j-q*q*(3-2*q))                                         # coverage level: hand over to the coarser map before this one's edge
     lf = math.log(500./max(fp, .01))/math.log(4.)                       # texel == footprint
     return max(min(lc, lf, 6.), 0.)
 @njit(fastmath=True, cache=True)
