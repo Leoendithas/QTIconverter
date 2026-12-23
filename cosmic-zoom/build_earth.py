@@ -6,7 +6,7 @@ HALF = [1024000, 256000, 64000, 16000, 4000, 1000, 256]; N = 4096
 def up(a, half, h2):                       # crop the centre h2 of level `half`, resize to N
     k = h2/half; c = N/2; M = np.array([[k, 0, c-c*k-.5+k/2], [0, k, c-c*k-.5+k/2]], np.float32)
     return cv2.warpAffine(a, M, (N, N), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
-OCEAN = np.array([.006, .019, .042], np.float32)
+OCEAN = np.array([.006, .019, .042], np.float32); DEEP = np.array([.009, .033, .052], np.float32)      # sea, glacial lakes
 def feather(valid, px):
     v = np.pad(valid, 1, constant_values=False); return np.clip(cv2.distanceTransform(v.astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]/px, 0, 1)
 rgb = np.lib.format.open_memmap(f"{DATA}/clip_rgb.npy", 'w+', np.uint16, (7, N, N, 4)); hgt = np.lib.format.open_memmap(f"{DATA}/clip_h.npy", 'w+', np.float32, (7, N, N))
@@ -23,26 +23,30 @@ for i, h in enumerate(HALF):
         blue = (a[..., 2] > a[..., 0]*1.25) & (a.mean(-1) < .11)
         if h <= 64000: wat = flat & blue
         else: wat |= flat & blue & (dem > 1)
+        # lakes: the DEM is hydro-flattened, so water is *exactly* level; the imagery itself has gaps there
+        m5 = cv2.blur(dem, (5, 5)); lake = (np.sqrt(np.maximum(cv2.blur((dem-m5)**2, (5, 5)), 0)) < .03) & (dem > 1.5) & (dem < 900)
+        lb, n = nd.label(lake); sz = np.bincount(lb.ravel()); lake = (sz[lb] > max(40, 3e5/(2*h/N)**2)) & lake; lake = cv2.dilate(lake.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; lake &= np.abs(dem-cv2.erode(dem, np.ones((5, 5), np.uint8))) < 1.5
+        lakes = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.2)
         wat = cv2.GaussianBlur(nd.binary_opening(wat, iterations=1).astype(np.float32), (0, 0), 1.2)
         a = a*(1-bad[..., None])+OCEAN*bad[..., None]
         w = np.maximum(wat, bad); sea = (cv2.GaussianBlur((dem < 1).astype(np.float32), (0, 0), 3) if h > 64000 else 0*wat)*wat
         coast = np.clip(cv2.distanceTransform((w > .5).astype(np.uint8), cv2.DIST_L2, 5)*2*h/N/9000, 0, 1) if h > 64000 else 0*w
         a = a*(1-(sea*coast)[..., None])+OCEAN*(sea*coast)[..., None]
-        if h <= 64000: a = np.where(wat[..., None] > 0, a*(1-.75*wat[..., None])+np.array([.010, .030, .048], np.float32)*.75*wat[..., None], a)
-        wat = np.maximum(wat, bad)
+        a = a*(1-lakes[..., None])+DEEP*lakes[..., None]; wat = np.maximum(np.maximum(wat, bad), lakes) if h > 64000 else np.maximum(lakes, bad)
         H = dem
     else:
         a = np.load(f"{DATA}/linz_{h}.npy").transpose(1, 2, 0)/255; ok = np.isfinite(a).all(-1) & (np.nan_to_num(a).sum(-1) > .02)
         a = np.clip(np.nan_to_num(a), 0, 1)**2.2
         base = up(prev[0], HALF[i-1], h)
         if h == 4000: gain = np.median(cv2.blur(base, (31, 31))[ok], 0)/np.median(cv2.blur(a, (31, 31))[ok], 0); gain = gain*.5+.5*gain.mean(); print("gain", gain)
-        f = feather(nd.binary_erosion(ok, iterations=3, border_value=1), 60 if h == 4000 else 40*4000//h)[..., None]
-        a = a*gain*f+base*(1-f)
         s = np.load(f"{DATA}/dsm_{h}.npy"); hb = up(prev[1], HALF[i-1], h); s = cv2.resize(s, (N, N), interpolation=cv2.INTER_LINEAR)
         g = feather(np.isfinite(s), 60)
         H = np.nan_to_num(s)*g+hb*(1-g)
         lake = (H < 311.5) & (cv2.blur((H-cv2.blur(H, (9, 9)))**2, (9, 9)) < .05)
-        wat = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.5)
+        wat = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.5); e = nd.binary_erosion(ok, iterations=3, border_value=1)
+        # over water the photo survey ends mid-lake: melt it into the deep-water colour over ~600 m
+        f = feather(e, 60 if h == 4000 else 40*4000//h); fw = feather(e, 300*4000//h); f = f*(1-wat)+fw*fw*(3-2*fw)*wat; f = f[..., None]
+        a = a*gain*f+base*(1-f)
     prev = (a.astype(np.float32), H.astype(np.float32), wat)
     hgt[i] = H; rgb[i, ..., :3] = np.clip(a, 0, 1)*65535; rgb[i, ..., 3] = np.clip(wat, 0, 1)*65535; print(h, a.mean((0, 1)), H.max(), wat.mean(), flush=True)
 # region texture (lat/lon) for Australasia

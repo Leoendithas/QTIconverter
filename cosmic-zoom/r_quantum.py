@@ -77,7 +77,7 @@ def nucleons(W, H, o, M, foc, C, R, N1, N2, tm, img, gain, seed, hero, open_, di
                 if tr < .01: break
             img[j, i, 0] = img[j, i, 0]*tr+(r_+halo0*dim)*gain; img[j, i, 1] = img[j, i, 1]*tr+(g_+halo1*dim)*gain; img[j, i, 2] = img[j, i, 2]*tr+(b_+halo2*dim)*gain
 @njit(parallel=True, fastmath=True, cache=True)
-def proton(W, H, o, M, foc, Q, QC, N0, N1, N2, tm, img, gain, seed, steps):
+def proton(W, H, o, M, foc, Q, QC, N0, N1, N2, tm, img, gain, seed, steps, foam):
     """Unit = proton radius. Q quark positions, QC their (colour-charge) hues."""
     for j in prange(H):
         d = np.empty(3)
@@ -104,11 +104,12 @@ def proton(W, H, o, M, foc, Q, QC, N0, N1, N2, tm, img, gain, seed, steps):
                     e0, e1, e2 = a-Q[m, 0], b-Q[m, 1], c-Q[m, 2]; D = math.sqrt(e0*e0+e1*e1+e2*e2); near = min(near, D)
                     g = 34*math.exp(-(D/.030)**2)+3.2*math.exp(-(D/.075)**2)+.42*math.exp(-D/.12); wh = 24*math.exp(-(D/.022)**2)
                     q0 += QC[m, 0]*g+wh; q1 += QC[m, 1]*g+wh; q2 += QC[m, 2]*g+wh
-                pos = max(0., f-.85)*env*sup; neg = max(0., -f-.85)*env*sup; thin = math.exp(-((abs(f)-.85)/.05)**2)*env*sup*.55
+                fil = n3(N2, a*1.1+wx*6, b*1.1+tm*.05, c*1.1+wz*6); fil = math.exp(1.25*fil+.8*n3(N1, a*1.9, b*1.9, c*1.9-tm*.06)-.5)*env*sup*foam
+                pos = max(0., f-.80)*fil; neg = max(0., -f-.80)*fil; thin = math.exp(-((abs(f)-.80)/.045)**2)*fil*.75
                 r0 += tr*dt*((pos+thin*(f > 0))*1.25*1.0+(neg+thin*(f < 0))*1.25*.10+tube*6.5*.95+q0*1.5)
                 g0 += tr*dt*((pos+thin*(f > 0))*1.25*.30+(neg+thin*(f < 0))*1.25*.42+tube*6.5*.72+q1*1.5)
                 b0 += tr*dt*((pos+thin*(f > 0))*1.25*.12+(neg+thin*(f < 0))*1.25*1.05+tube*6.5*.42+q2*1.5)
-                tr *= math.exp(-dt*((pos+neg)*4.2+.10))
+                tr *= math.exp(-dt*((pos+neg)*.95+.25))
             img[j, i, 0] = img[j, i, 0]*(1-gain+gain*tr)+r0*gain; img[j, i, 1] = img[j, i, 1]*(1-gain+gain*tr)+g0*gain; img[j, i, 2] = img[j, i, 2]*(1-gain+gain*tr)+b0*gain
 def packing(n=12, seed=2):
     rng = np.random.default_rng(seed); p = rng.normal(size=(n, 3))
@@ -133,7 +134,7 @@ if __name__ == "__main__":
         w = float(smooth(14, 3.2, dn)); jig = np.stack([np.sin(tm*(5+k*.7)+k*np.array([1., 2, 3])) for k in range(12)])*.045; C = np.c_[NP+jig*(1-w*.6*(np.arange(12) == HERO)[:, None]), TY]
         tgt = C[HERO, :3]*w; a = .9*(1-u)+.30*math.sin(tm*.35)*0+ .55*max(0, u-.6)*1.6; v = norm(_v*w+norm([.55, -.75, .35])*(1-w)); ca, sa = math.cos(a-.4), math.sin(a-.4); v = np.array([v[0]*ca-v[1]*sa, v[0]*sa+v[1]*ca, v[2]]) if w <= 0 else norm(np.array([v[0]*ca-v[1]*sa, v[0]*sa+v[1]*ca, v[2]])*(1-w)+w*norm(_v+.35*np.array([math.sin(tm*.28), .2*math.cos(tm*.3), math.cos(tm*.22)])))
         sp = np.array([[math.cos(tm*.7+m*2.094)*.44+.10*math.sin(tm*1.5+m*4), math.sin(tm*.7+m*2.094)*.44+.10*math.cos(tm*1.3+m*3), .20*math.sin(tm*1.1+m*2.1)] for m in range(3)]); R3 = look([0, 0, 0], v, (0, 0, 1)); R3 = R3*np.array([[1.], [1.], [-1.]])*1.; sp = sp@np.array([R3[0], R3[1], R3[2]]); ctr = sp.mean(0)+.06*np.sin(tm*np.array([1.3, 1.7, 2.1])); Q = np.vstack([sp, ctr]); QC = np.array([[1., .07, .05], [.06, .95, .14], [.08, .20, 1.]])
-        dv = float(smooth(NF-54, NF-2, f)); fin = tgt+sp[0]*dv; dq = math.exp(math.log(dn)*(1-dv)+math.log(.085)*dv); pos = fin+v*dq; M = look(pos, fin, (0, 0, 1), .25*math.sin(tm*.2)); img = np.zeros((H, W, 3), np.float32)
+        dv = float(smooth(NF-54, NF-2, f)); fin = tgt+sp[0]*float(smooth(NF-66, NF-30, f)); dq = math.exp(math.log(dn)*(1-dv)+math.log(.24)*dv); pos = fin+v*dq; M = look(pos, fin, (0, 0, 1), .25*math.sin(tm*.2)); img = np.zeros((H, W, 3), np.float32)
         k = 1; w_, h_ = int(W*k), int(H*k); lo = np.zeros((h_, w_, 3), np.float32)
         ag = min(1., d/2.2)**.9*.55
         if d > .01:
@@ -146,8 +147,8 @@ if __name__ == "__main__":
         else: nucleons(w_, h_, pos, M, foc*k, C, 1., N1, N2, tm, lo, ng, f*1.3, HERO, op, 1-.965*op)
         if op > 0:
             # colour charge is exchanged via gluons: hues cycle smoothly between the quarks
-            ph = (tm*.42) % 1; ph = float(smooth(.65, 1., ph)); r = int(tm*.42); QC = np.roll(QC, r, 0)*(1-ph)+np.roll(QC, r+1, 0)*ph
+            ph = (tm*.42) % 1; ph = float(smooth(.65, 1., ph)); r = int(tm*.42); QC = np.roll(QC, r, 0)*(1-ph)+np.roll(QC, r+1, 0)*ph; hb = float(smooth(NF-62, NF-36, f)); QC[0] = QC[0]*(1-hb)+np.array([.42, .66, 1.])*hb*.8
             kp = .55 if SCALE == 1 else 1; a0 = cv2.resize(lo, (int(W*kp), int(H*kp)), interpolation=cv2.INTER_AREA) if kp < 1 else lo.copy(); a1 = np.ascontiguousarray(a0.copy())
-            proton(a1.shape[1], a1.shape[0], pos-tgt, M, foc*kp, Q, QC, N0, N1, N2, tm, a1, op, f*2.9, 90); dl = a1-a0; lo += cv2.resize(dl, (W, H), interpolation=cv2.INTER_CUBIC) if kp < 1 else dl
+            proton(a1.shape[1], a1.shape[0], pos-tgt, M, foc*kp, Q, QC, N0, N1, N2, tm, a1, op, f*2.9, 90, 1-.8*dv); dl = a1-a0; lo += cv2.resize(dl, (W, H), interpolation=cv2.INTER_CUBIC) if kp < 1 else dl
         img = lo.clip(0)
         save("quantum", f, img); print(f, f"d={d:.3g} dn={dn:.3g} {time.time()-t0:.1f}s", flush=True)
