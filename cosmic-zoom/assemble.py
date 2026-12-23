@@ -17,7 +17,10 @@ def shot(n, f, zoom=1.):
     x = x*e
     if n == 'earth':                       # gentle contrast + saturation through the haze
         k = float(smooth(100, 160, f)*smooth(330, 280, f)); l = x@np.float32([.2126, .7152, .0722]); x = np.maximum(l[..., None]+(x-l[..., None])*(1.10+.18*k), 0)*(np.maximum(l, 1e-5)/.16)[..., None]**(.10+.22*k)
-    if zoom != 1: x = cv2.warpAffine(x, np.float32([[zoom, 0, 960*(1-zoom)], [0, zoom, 540*(1-zoom)]]), (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    dx = dy = 0.
+    if n == "cosmos" and f > 496:          # pan off the Sun so it never sits on top of Saturn in the dissolve
+        q = float(smooth(496, 548, f)); zoom = 1+.42*q; dx, dy = -395*q, -190*q
+    if zoom != 1: x = cv2.warpAffine(x, np.float32([[zoom, 0, 960*(1-zoom)+dx], [0, zoom, 540*(1-zoom)+dy]]), (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     return x
 def hdr(t):
     act = [(k, t-START[k]) for k in range(7) if 0 <= t-START[k] < SHOTS[k][2]]
