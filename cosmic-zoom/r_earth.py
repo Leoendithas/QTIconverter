@@ -217,6 +217,12 @@ def render(W, H, o, M, foc, sun, Hm, Cm, G, A, Cl, Nz, Wv, Wc, Ni, E2G, clear, M
                     nl = max(0., nl-.006)*9
                 det = 1.
                 if fp < .16 and wat < .5: det = max(.35, 1+min(1., (.16-fp)/.08)*(.20*wrap(Wv, X/83, Y/83)+.13*wrap(Wv, X/31, Y/31+.3)))
+                if fp < .9 and wat < .5:      # foliage: an overhead photo smears down steep crowns, so break it up with height-varying leaf clumps
+                    zz = r-R; e = max(fp*1.5, .5); gx = height(Hm, X+e, Y, fp)-height(Hm, X-e, Y, fp); gy = height(Hm, X, Y+e, fp)-height(Hm, X, Y-e, fp); sl = math.hypot(gx, gy)/(2*e)
+                    kf = smooths(.5, 1.6, sl)*smooths(.9, .35, fp)*smooths(.0, .25, (C[1]-C[2])/(C[1]+C[2]+1e-4))
+                    if kf > 0:
+                        m = .62*(X-Y); q1 = wrap(Wv, X/37+.13*zz/9, zz/37+Y/90); q2 = wrap(Wv, Y/37-.11*zz/9, zz/37+X/90+.5); w = abs(gx)/(abs(gx)+abs(gy)+1e-6); nz = q2*w+q1*(1-w)
+                        nf = wrap(Wv, m/11, zz/11); det *= (1-kf)+kf*max(.18, min(2.6, math.exp(.62*nz+.42*nf*smooths(.35, .1, fp))))*1.05
                 sk = (.35, .55, 1.)
                 for c in range(3):
                     acc[c] = C[c]*det*(3.1*dl*st[c]*lim+amb*(.8+.35*sk[c]))+wat*gl*st[c]*sha*2.2+wat*fr*amb*sk[c]*2.
